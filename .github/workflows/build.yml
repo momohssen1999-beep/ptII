@@ -17,3 +17,15 @@ jobs:
         run: ./configure
       - name: Build
         run: bin/ant
+      - name: Kernel tests
+        timeout-minutes: 10
+        env:
+          LC_ALL: C.UTF-8
+        run: bin/ant test.kernel
+      - name: Upload kernel test results
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: kernel-test-results
+          path: reports/junit-kernel/
+          if-no-files-found: ignore

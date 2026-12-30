@@ -91,6 +91,15 @@
   <!-- The pathname of the tests that are run by the test.cobertura, test.report, test.short targets. -->
   <property name="test.batch" value="**/junit/*.java" />
 
+  <!-- The pathname of the tests that are run by the test.kernel target. -->
+  <property name="test.kernel.batch" value="ptolemy/kernel/**/junit/*.java" />
+
+  <!-- The minimum number of test classes that must produce results in the test.kernel target. -->
+  <property name="test.kernel.minimum" value="6" />
+
+  <!-- The output directory for the test.kernel target.  It is deleted before each run. -->
+  <property name="test.kernel.output.dir" value="${ptII.reports}/junit-kernel" />
+
   <!-- The classname of the single JUnit test that is run by the test.single target. -->
   <property name="test.name" value="ptolemy.actor.lib.test.junit.JUnitTclTest" />
 
@@ -2460,6 +2469,56 @@ For example:
 	     todir="${junit.output.dir}"
 	     />
     </junit>
+  </target>
+
+  <target name="test.kernel"
+	  description="Run the ptolemy/kernel junit tests and fail the build if a test fails.">
+    <echo>
+      ==test.kernel==
+      This target runs the ptolemy/kernel tests and generates JUnit xml
+      output in ${test.kernel.output.dir}, which is deleted first.
+
+      Unlike the other test targets, the build fails if a test fails or if
+      fewer than ${test.kernel.minimum} test classes produce results.
+      It is used by .github/workflows/build.yml.
+
+      test.kernel.batch = ${test.kernel.batch}
+      timeout = ${timeout.short} milliseconds
+    </echo>
+    <!-- Remove old results so that they are not counted below. -->
+    <delete dir="${test.kernel.output.dir}" />
+    <mkdir dir="${test.kernel.output.dir}" />
+    <!-- fork="yes" is need so that javchdir can cd to the test/ directory -->
+    <junit fork="yes"
+	   jvm="ptolemy/util/test/junit/javachdir"
+           maxmemory="${java.maxmemory.large}"
+	   printsummary="withOutAndErr"
+	   showoutput="yes"
+	   errorproperty="test.kernel.failed"
+	   failureproperty="test.kernel.failed"
+	   timeout="${timeout.short}">
+      <classpath>
+	<path refid="ptII.classpath" />
+      </classpath>
+      <batchtest todir="${test.kernel.output.dir}">
+	<fileset defaultexcludes="yes"
+		 dir="${basedir}">
+	  <include name="${test.kernel.batch}" />
+	</fileset>
+      </batchtest>
+      <formatter type="xml" />
+      <jvmarg value="-Dptolemy.ptII.dir=${basedir}" />
+      <jvmarg value="-Dptolemy.ptII.batchMode=true" />
+    </junit>
+    <fail if="test.kernel.failed"
+	  message="Kernel tests failed, see the output above and ${test.kernel.output.dir}." />
+    <fail message="Fewer than ${test.kernel.minimum} kernel test classes produced results, check test.kernel.batch.">
+      <condition>
+	<resourcecount when="less" count="${test.kernel.minimum}">
+	  <fileset dir="${test.kernel.output.dir}" includes="TEST-*.xml" />
+	</resourcecount>
+      </condition>
+    </fail>
   </target>
 
   <target name="test.long"
